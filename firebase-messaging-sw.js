@@ -17,26 +17,62 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-// Random Doraemon messages so the service worker picks a surprise message itself!
-const BACKGROUND_MESSAGES = [
-    "You don't need to see the whole staircase—just take the next brave step! 🚀",
-    "Kaya mo 'yan! Hindi kailangang mabilis, ang mahalaga tuloy-tuloy ka. 💪",
-    "Reminder lang: you're doing better than you think! ✨",
-    "Hydration check! Pause for 5 seconds and take a nice sip of water. 💧",
-    "Ang bait ng puso mo at ramdam 'yon ng mga taong nakakasama mo. ❤️",
-    "Wait—kumain ka na ba nang maayos today, or kape na naman? ☕🍱",
-    "Sending you emergency dorayaki energy straight from Doraemon's 4D Pocket! 🥞🔔",
-    "Hinga nang malalim. Hindi lahat ng bagay ay kailangang solusyunan ngayon. 🍃",
-    "You have survived 100% of your hardest days so far. Proud of you! 🌟",
-    "Slow down if you need to, pero never give up. Future you will thank you! 🌻"
-];
+// Dynamic Doraemon message crafter (English, Tagalog & Taglish)
+// Combines openers + cores + closers so background pushes never run out!
+const BG_COMBO_PARTS = {
+    english: {
+        openers: ["Quick reminder:", "From the 4D Pocket:", "Little ping for you:", "Pause and read this:"],
+        cores: [
+            "you don't need to see the whole staircase—just take the next brave step",
+            "you're doing so much better than you think",
+            "hydration check! Take a nice sip of water right now",
+            "you have survived 100% of your hardest days so far",
+            "progress isn't always loud—showing up is pure courage"
+        ],
+        closers: ["You've got this! 🚀", "Keep shining softly. ✨", "Proud of you! 🌟", "Sending dorayaki energy! 🥞"]
+    },
+    tagalog: {
+        openers: ["Paalala lang:", "Padala ni Doraemon:", "Huminga muna sandali:", "Munting mensahe:"],
+        cores: [
+            "hindi kailangang mabilis, ang mahalaga ay tuloy-tuloy ka",
+            "ang bait ng puso mo at ramdam 'yon ng iba",
+            "hindi lahat ng bagay ay kailangang solusyunan ngayon",
+            "uminom ka muna ng tubig at magpahinga saglit",
+            "malapit nang mamunga ang lahat ng pinaghihirapan mo"
+        ],
+        closers: ["Kaya mo 'yan! 💪", "Sapat ka na. 💛", "Laban lang nang may ngiti! 😊", "Hinga nang malalim. 🍃"]
+    },
+    taglish: {
+        openers: ["Friendly ping:", "Real talk muna:", "Good vibes alert:", "Quick check-in:"],
+        cores: [
+            "slow down if you need to, pero never give up",
+            "wait—kumain ka na ba nang maayos today, or kape na naman?",
+            "kahit 10% lang ang energy mo today, that's still 100% effort",
+            "drop your shoulders and take one slow deep breath",
+            "trust the timing—may happy plot twist na paparating"
+        ],
+        closers: ["Deserve mo 'yan! ✨", "Proud of you always! 🔔", "Take care of yourself ha! 🤍", "You got this! 🚀"]
+    }
+};
+
+function craftRandomBackgroundMessage() {
+    const langs = ['english', 'tagalog', 'taglish'];
+    const lang = langs[Math.floor(Math.random() * langs.length)];
+    const pack = BG_COMBO_PARTS[lang];
+    const opener = pack.openers[Math.floor(Math.random() * pack.openers.length)];
+    const core = pack.cores[Math.floor(Math.random() * pack.cores.length)];
+    const closer = pack.closers[Math.floor(Math.random() * pack.closers.length)];
+    const punct = core.endsWith('?') ? '' : '.';
+    return `${opener} ${core}${punct} ${closer}`;
+}
 
 // Handle background push messages when phone is locked or app is closed
 messaging.onBackgroundMessage((payload) => {
-    const randomMsg = BACKGROUND_MESSAGES[Math.floor(Math.random() * BACKGROUND_MESSAGES.length)];
-    const title = payload.notification?.title || "🔔 PocketPing • Doraemon's 4D Pocket";
+    const randomMsg = craftRandomBackgroundMessage();
+    const title = "🔔 PocketPing • Doraemon's 4D Pocket";
     const options = {
-        body: payload.notification?.body || randomMsg,
+        // Always craft a fresh random Doraemon message, even if Firebase Console required text
+        body: randomMsg,
         vibrate: [120, 60, 120],
         tag: "pocketping-push"
     };
