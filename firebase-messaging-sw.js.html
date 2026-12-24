@@ -1,0 +1,1336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PocketPing • Doraemon's Random Message Pocket</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Firebase SDK (Compat CDN for single-file HTML / Netlify) -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
+    <!-- Google Fonts: Fredoka (playful display) & Inter (clean body) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Fredoka', 'sans-serif'],
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        /* Theme Variables: Doraemon Classic Blue (Default) vs Sunset Glow */
+        :root {
+            --bg-gradient: linear-gradient(160deg, #0096D6 0%, #38BDF8 42%, #E0F2FE 100%);
+            --header-bg: linear-gradient(90deg, #007BB5 0%, #0096D6 55%, #0EA5E9 100%);
+            --accent-primary: #0096D6;
+            --accent-secondary: #E60012;
+            --accent-gold: #FFD400;
+            --card-bg: rgba(255, 255, 255, 0.94);
+            --card-shadow: 0 18px 40px -12px rgba(0, 118, 178, 0.28);
+            --btn-gradient: linear-gradient(135deg, #E60012 0%, #FF2A3C 55%, #F59E0B 100%);
+            --ring-color: rgba(230, 0, 18, 0.35);
+            --capsule-border: #0096D6;
+            --capsule-bg: linear-gradient(180deg, #F0F9FF 0%, #FFFFFF 100%);
+            --stripe-bg: linear-gradient(90deg, #0096D6 0%, #E60012 50%, #FFD400 100%);
+        }
+
+        [data-theme="sunset"] {
+            --bg-gradient: linear-gradient(135deg, #fff1e6 0%, #ffd6a5 48%, #ffadad 100%);
+            --header-bg: linear-gradient(90deg, #dc2626 0%, #ea580c 52%, #f59e0b 100%);
+            --accent-primary: #ea580c;
+            --accent-secondary: #dc2626;
+            --accent-gold: #facc15;
+            --card-bg: rgba(255, 255, 255, 0.92);
+            --card-shadow: 0 18px 40px -12px rgba(234, 88, 12, 0.25);
+            --btn-gradient: linear-gradient(135deg, #ef4444 0%, #f97316 55%, #f59e0b 100%);
+            --ring-color: rgba(249, 115, 22, 0.4);
+            --capsule-border: #f97316;
+            --capsule-bg: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+            --stripe-bg: linear-gradient(90deg, #ef4444 0%, #f97316 50%, #facc15 100%);
+        }
+
+        body {
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            transition: background 0.5s ease;
+            overflow-x: hidden;
+        }
+
+        .theme-header { background: var(--header-bg); }
+        .theme-stripe { background: var(--stripe-bg); }
+        .theme-card {
+            background: var(--card-bg);
+            box-shadow: var(--card-shadow);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1.5px solid rgba(255, 255, 255, 0.7);
+        }
+
+        .btn-pocket {
+            background: var(--btn-gradient);
+            box-shadow: 0 10px 24px -6px var(--ring-color);
+            transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+        }
+        .btn-pocket:hover { filter: brightness(1.06); transform: translateY(-1px); }
+        .btn-pocket:active { transform: scale(0.96); }
+
+        /* Ambient floating clouds & particles */
+        .bg-floaters {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+        .cloud-floater {
+            position: absolute;
+            opacity: 0.55;
+            animation: driftCloud linear infinite;
+        }
+        @keyframes driftCloud {
+            0% { transform: translateX(-25vw); }
+            100% { transform: translateX(115vw); }
+        }
+        .floater {
+            position: absolute;
+            border-radius: 9999px;
+            opacity: 0.45;
+            animation: driftUp linear infinite;
+        }
+        @keyframes driftUp {
+            0% { transform: translateY(105vh) rotate(0deg) scale(0.8); opacity: 0; }
+            15% { opacity: 0.55; }
+            85% { opacity: 0.55; }
+            100% { transform: translateY(-15vh) rotate(360deg) scale(1.1); opacity: 0; }
+        }
+
+        /* Confetti Canvas */
+        #confettiCanvas {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 90;
+        }
+
+        /* Doraemon Animations */
+        .dora-float {
+            animation: doraFloat 3.6s ease-in-out infinite;
+        }
+        @keyframes doraFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-7px); }
+        }
+        .dora-wave {
+            transform-origin: 64px 146px;
+            animation: doraWaveArm 2.8s ease-in-out infinite;
+        }
+        @keyframes doraWaveArm {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(12deg); }
+            50% { transform: rotate(-4deg); }
+            75% { transform: rotate(10deg); }
+        }
+        .dora-eye-lid {
+            transform-origin: center;
+            transform: scaleY(0);
+            animation: doraBlink 4.8s infinite;
+        }
+        @keyframes doraBlink {
+            0%, 92%, 100% { transform: scaleY(0); }
+            95% { transform: scaleY(1); }
+        }
+
+        /* Message Capsule Pop-out */
+        #messageCapsule {
+            background: var(--capsule-bg);
+            border: 2.5px solid var(--capsule-border);
+        }
+        .capsule-emerge {
+            animation: capsulePop 0.55s cubic-bezier(0.22, 1.4, 0.36, 1);
+        }
+        @keyframes capsulePop {
+            0% { transform: scale(0.75) translateY(18px); opacity: 0; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+
+        /* Mobile-Style Floating Phone Notification Banner */
+        #phoneNotifBanner {
+            position: fixed;
+            top: 14px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-160%);
+            width: min(94vw, 420px);
+            z-index: 100;
+            pointer-events: none;
+            opacity: 0;
+            transition: transform 0.55s cubic-bezier(0.22, 1.4, 0.36, 1), opacity 0.3s ease;
+        }
+        #phoneNotifBanner.show {
+            transform: translateX(-50%) translateY(0);
+            pointer-events: auto;
+            opacity: 1;
+        }
+        .phone-notif-card {
+            background: rgba(255, 255, 255, 0.97);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 2.5px solid #0096D6;
+            box-shadow: 0 22px 45px -10px rgba(0, 82, 128, 0.38), 0 0 0 4px rgba(255, 212, 0, 0.25);
+        }
+        .mini-dora-bounce {
+            animation: miniBounce 0.9s ease-in-out infinite;
+            transform-origin: center bottom;
+        }
+        @keyframes miniBounce {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-4px) rotate(4deg); }
+        }
+
+        /* Pills */
+        .lang-pill.active {
+            background: var(--accent-secondary);
+            color: #ffffff;
+            border-color: var(--accent-secondary);
+            box-shadow: 0 4px 12px -2px var(--ring-color);
+        }
+        .cat-pill.active {
+            background: var(--accent-primary);
+            color: #ffffff;
+            border-color: var(--accent-primary);
+            box-shadow: 0 4px 12px -2px var(--ring-color);
+        }
+        .tab-btn.active {
+            background: var(--accent-primary);
+            color: #ffffff;
+            box-shadow: 0 4px 12px -2px var(--ring-color);
+        }
+
+        /* Custom Scrollbar */
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(0, 150, 214, 0.32);
+            border-radius: 9999px;
+        }
+        [data-theme="sunset"] .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(234, 88, 12, 0.3);
+        }
+    </style>
+</head>
+<body class="font-sans text-slate-800 antialiased selection:bg-yellow-300 selection:text-slate-900">
+
+    <!-- Ambient Floating Clouds / Particles -->
+    <div id="bgFloaters" class="bg-floaters" aria-hidden="true"></div>
+
+    <!-- Full-screen Confetti Canvas -->
+    <canvas id="confettiCanvas" aria-hidden="true"></canvas>
+
+    <!-- In-App Animated Phone Notification Banner -->
+    <div id="phoneNotifBanner" role="alert" aria-live="polite">
+        <div class="phone-notif-card rounded-3xl p-3.5 flex items-start gap-3 cursor-pointer" onclick="handlePhoneNotifClick()">
+            <div class="w-14 h-14 shrink-0 rounded-2xl bg-sky-50 border-2 border-sky-200 flex items-center justify-center overflow-hidden shadow-inner">
+                <svg class="w-12 h-12 mini-dora-bounce" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="50" cy="48" r="38" fill="#0096D6" stroke="#1E293B" stroke-width="3.5"/>
+                    <ellipse cx="50" cy="55" rx="31" ry="27" fill="#FFFFFF" stroke="#1E293B" stroke-width="3"/>
+                    <ellipse cx="39" cy="31" rx="10" ry="12" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5"/>
+                    <ellipse cx="42" cy="32" rx="3" ry="4.5" fill="#1E293B"/>
+                    <ellipse class="dora-eye-lid" cx="39" cy="31" rx="9" ry="11" fill="#FFFFFF"/>
+                    <ellipse cx="61" cy="31" rx="10" ry="12" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5"/>
+                    <ellipse cx="58" cy="32" rx="3" ry="4.5" fill="#1E293B"/>
+                    <ellipse class="dora-eye-lid" cx="61" cy="31" rx="9" ry="11" fill="#FFFFFF"/>
+                    <line x1="50" y1="48" x2="50" y2="67" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M29 63 Q50 80 71 63" stroke="#1E293B" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+                    <circle cx="50" cy="43" r="6.5" fill="#E60012" stroke="#1E293B" stroke-width="2.5"/>
+                    <circle cx="48" cy="41" r="1.8" fill="#FFFFFF"/>
+                    <rect x="24" y="79" width="52" height="8" rx="4" fill="#E60012" stroke="#1E293B" stroke-width="2.2"/>
+                    <circle cx="50" cy="87" r="7.5" fill="#FFD400" stroke="#1E293B" stroke-width="2.2"/>
+                    <circle cx="50" cy="89" r="2" fill="#1E293B"/>
+                </svg>
+            </div>
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold text-sky-700 flex items-center gap-1">
+                        🔔 PocketPing • <span id="phoneNotifMeta">now</span>
+                    </span>
+                    <button type="button" onclick="event.stopPropagation(); hidePhoneNotif();" class="text-slate-400 hover:text-slate-700 text-xs font-bold px-1 cursor-pointer">✕</button>
+                </div>
+                <p id="phoneNotifTitle" class="font-display font-bold text-xs text-rose-600 mt-0.5 truncate">✨ New from Doraemon's 4D Pocket</p>
+                <p id="phoneNotifBody" class="text-xs sm:text-[13px] font-medium text-slate-700 leading-snug mt-0.5"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="theme-header text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-2xl bg-yellow-300 border-2 border-white flex items-center justify-center shadow text-lg">🔔</div>
+                <div>
+                    <h1 class="font-display font-bold text-lg sm:text-xl leading-tight tracking-tight">PocketPing</h1>
+                    <p class="text-[11px] text-white/90 font-medium leading-none">Doraemon's 4D Message Pocket</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="soundToggleBtn" title="Toggle bell chime"
+                    class="px-2.5 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs sm:text-sm font-bold transition cursor-pointer">
+                    <span id="soundIcon">🔊</span>
+                </button>
+                <button id="notifPermBtn" title="Enable phone/browser notifications"
+                    class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs sm:text-sm font-bold transition cursor-pointer">
+                    <span id="notifIcon">🔕</span>
+                    <span id="notifLabel" class="hidden sm:inline">Alerts</span>
+                </button>
+                <button id="themeToggleBtn" title="Switch Theme"
+                    class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-yellow-300 hover:bg-yellow-200 text-slate-900 active:scale-95 transition text-xs sm:text-sm font-bold shadow-md border-2 border-white/60 cursor-pointer">
+                    <span id="themeIcon">🐱</span>
+                    <span id="themeLabel" class="hidden sm:inline">Doraemon Blue</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Layout -->
+    <main class="relative z-10 max-w-5xl mx-auto px-4 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Left Column: Hero Doraemon + Controls + Filters -->
+        <div class="lg:col-span-7 flex flex-col gap-6">
+
+            <!-- Hero Card featuring Interactive Animated SVG Doraemon -->
+            <section class="theme-card rounded-3xl p-5 sm:p-6 text-center relative overflow-hidden">
+                <div class="theme-stripe absolute top-0 left-0 right-0 h-2.5"></div>
+
+                <!-- Interactive Doraemon SVG -->
+                <div class="flex justify-center mt-2">
+                    <svg id="doraemonSvg" class="w-44 h-44 sm:w-52 sm:h-52 cursor-pointer dora-float select-none drop-shadow-md" viewBox="0 0 240 240" fill="none" xmlns="http://www.w3.org/2000/svg" title="Tap Doraemon or his 4D pocket!">
+                        <!-- Body -->
+                        <ellipse cx="120" cy="176" rx="58" ry="48" fill="#0096D6" stroke="#1E293B" stroke-width="4"/>
+                        <!-- Arms -->
+                        <g id="leftArm" class="dora-wave">
+                            <path d="M64 146 C38 158, 28 178, 34 190 C38 198, 52 192, 62 176" fill="#0096D6" stroke="#1E293B" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            <circle cx="34" cy="187" r="14" fill="#FFFFFF" stroke="#1E293B" stroke-width="3.5"/>
+                        </g>
+                        <g id="rightArm">
+                            <path d="M176 146 C202 158, 212 178, 206 190 C202 198, 188 192, 178 176" fill="#0096D6" stroke="#1E293B" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            <circle cx="206" cy="187" r="14" fill="#FFFFFF" stroke="#1E293B" stroke-width="3.5"/>
+                        </g>
+                        <!-- White Belly -->
+                        <ellipse cx="120" cy="172" rx="44" ry="38" fill="#FFFFFF" stroke="#1E293B" stroke-width="3.5"/>
+                        <!-- 4D Pocket -->
+                        <path d="M88 168 C88 196, 152 196, 152 168 Z" fill="#FFFFFF" stroke="#1E293B" stroke-width="3.5" stroke-linejoin="round"/>
+                        <!-- Feet -->
+                        <ellipse cx="88" cy="218" rx="22" ry="11" fill="#FFFFFF" stroke="#1E293B" stroke-width="3.5"/>
+                        <ellipse cx="152" cy="218" rx="22" ry="11" fill="#FFFFFF" stroke="#1E293B" stroke-width="3.5"/>
+
+                        <!-- Head -->
+                        <circle cx="120" cy="86" r="68" fill="#0096D6" stroke="#1E293B" stroke-width="4"/>
+                        <!-- White Face -->
+                        <ellipse cx="120" cy="98" rx="56" ry="48" fill="#FFFFFF" stroke="#1E293B" stroke-width="3.5"/>
+                        <!-- Eyes -->
+                        <ellipse cx="101" cy="59" rx="16" ry="20" fill="#FFFFFF" stroke="#1E293B" stroke-width="3"/>
+                        <ellipse cx="106" cy="61" rx="5" ry="7.5" fill="#1E293B"/>
+                        <circle cx="104.5" cy="58.5" r="2" fill="#FFFFFF"/>
+                        <ellipse class="dora-eye-lid" cx="101" cy="59" rx="14.5" ry="18.5" fill="#FFFFFF"/>
+
+                        <ellipse cx="139" cy="59" rx="16" ry="20" fill="#FFFFFF" stroke="#1E293B" stroke-width="3"/>
+                        <ellipse cx="134" cy="61" rx="5" ry="7.5" fill="#1E293B"/>
+                        <circle cx="135.5" cy="58.5" r="2" fill="#FFFFFF"/>
+                        <ellipse class="dora-eye-lid" cx="139" cy="59" rx="14.5" ry="18.5" fill="#FFFFFF"/>
+
+                        <!-- Whiskers -->
+                        <line x1="72" y1="88" x2="100" y2="94" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="68" y1="102" x2="98" y2="102" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="72" y1="116" x2="100" y2="110" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="168" y1="88" x2="140" y2="94" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="172" y1="102" x2="142" y2="102" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="168" y1="116" x2="140" y2="110" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+
+                        <!-- Rosy Cheeks -->
+                        <ellipse cx="83" cy="109" rx="8" ry="5" fill="#FDA4AF" opacity="0.55"/>
+                        <ellipse cx="157" cy="109" rx="8" ry="5" fill="#FDA4AF" opacity="0.55"/>
+
+                        <!-- Nose & Smile -->
+                        <line x1="120" y1="84" x2="120" y2="119" stroke="#1E293B" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M84 111 Q120 140 156 111" stroke="#1E293B" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+                        <circle cx="120" cy="79" r="10.5" fill="#E60012" stroke="#1E293B" stroke-width="3"/>
+                        <circle cx="116.5" cy="75.5" r="3" fill="#FFFFFF"/>
+
+                        <!-- Red Collar & Golden Bell -->
+                        <rect x="74" y="138" width="92" height="12" rx="6" fill="#E60012" stroke="#1E293B" stroke-width="3"/>
+                        <g id="doraBell" style="transform-origin: 120px 151px;">
+                            <circle cx="120" cy="151" r="11.5" fill="#FFD400" stroke="#1E293B" stroke-width="3"/>
+                            <line x1="109" y1="149" x2="131" y2="149" stroke="#1E293B" stroke-width="2.2"/>
+                            <circle cx="120" cy="154" r="2.8" fill="#1E293B"/>
+                            <line x1="120" y1="156.5" x2="120" y2="162" stroke="#1E293B" stroke-width="2.2"/>
+                        </g>
+                    </svg>
+                </div>
+
+                <p class="text-[11px] font-bold text-sky-700/80 mb-3">👆 Tap Doraemon or the button below for a surprise message!</p>
+
+                <!-- Message Capsule -->
+                <div id="messageCapsule" class="rounded-3xl p-4 sm:p-5 text-left shadow-inner transition-all">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span id="heroCategoryBadge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200">
+                            ✨ 4D Pocket Ready
+                        </span>
+                        <span id="heroTimestamp" class="text-[11px] font-semibold text-slate-400">Tap to pull</span>
+                    </div>
+                    <p id="heroMessageText" class="font-display font-medium text-base sm:text-lg text-slate-800 leading-relaxed min-h-[3.2rem]">
+                        Kaya mo 'yan! Tap "Pull from 4D Pocket" to get a random compliment, motivation, or question in English, Tagalog, or Taglish. 🔔
+                    </p>
+                    <div id="heroActionsRow" class="hidden items-center justify-end gap-2 mt-3 pt-2.5 border-t border-slate-200/70">
+                        <button type="button" id="heroCopyBtn" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+                            📋 Copy
+                        </button>
+                        <button type="button" id="heroFavBtn" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition cursor-pointer">
+                            <span id="heroFavIcon">🤍</span> Save
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Primary Action Buttons -->
+                <div class="mt-4 flex flex-col sm:flex-row gap-2.5">
+                    <button id="pullPocketBtn" class="btn-pocket flex-1 py-3.5 px-5 rounded-2xl text-white font-display font-bold text-base sm:text-lg tracking-wide flex items-center justify-center gap-2 cursor-pointer">
+                        <span class="text-xl">🎁</span>
+                        Pull from 4D Pocket
+                    </button>
+                    <button id="previewPhoneNotifBtn" title="Preview animated phone notification banner"
+                        class="py-3 px-4 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-800 border-2 border-sky-200 font-display font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer">
+                        <span>📱</span> Preview Notif
+                    </button>
+                </div>
+
+                <!-- Auto-Delivery Timer Bar -->
+                <div class="mt-5 pt-4 border-t border-slate-200/80 text-left">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                        <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                            ⏰ Auto-Ping Schedule
+                        </span>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-full">
+                                Next in <span id="countdownTimer" class="font-mono">60:00</span>
+                            </span>
+                            <button id="pauseTimerBtn" type="button" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+                                Pause
+                            </button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        <button type="button" data-mode="hourly" class="px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:border-sky-300 transition cursor-pointer">Every Hour</button>
+                        <button type="button" data-mode="random" class="px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:border-sky-300 transition cursor-pointer">Random Hrs</button>
+                        <button type="button" data-mode="demo10" class="px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:border-sky-300 transition cursor-pointer">⚡ 10s Demo</button>
+                        <button type="button" data-mode="demo30" class="px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:border-sky-300 transition cursor-pointer">⚡ 30s Demo</button>
+                        <button type="button" data-mode="demo60" class="px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:border-sky-300 transition cursor-pointer col-span-2 sm:col-span-1">⚡ 1m Demo</button>
+                    </div>
+                    <!-- Firebase Device Token Copy Button -->
+                    <div class="mt-3 pt-3 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
+                        <span id="fcmStatusText" class="text-[11px] font-bold text-slate-500">🔑 Push Token: Waiting for Alerts...</span>
+                        <button type="button" id="copyTokenBtn"
+                            class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-bold transition active:scale-95 cursor-pointer">
+                            📋 Copy My Device Token
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Language & Category Filters -->
+            <section class="theme-card rounded-3xl p-5 flex flex-col gap-4">
+                <div>
+                    <h2 class="font-display font-bold text-base text-slate-800 flex items-center gap-2 mb-2">
+                        <span>🗣️</span> Message Language
+                    </h2>
+                    <div id="languageFilterWrap" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-200/80">
+                    <div class="flex items-center justify-between mb-2">
+                        <h2 class="font-display font-bold text-base text-slate-800 flex items-center gap-2">
+                            <span>🌈</span> Valuable Vibes Pool
+                        </h2>
+                        <button type="button" onclick="selectAllCategories()" class="text-xs font-bold text-sky-600 hover:underline cursor-pointer">Select All</button>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-3">Toggle which kinds of messages can pop out of the 4D Pocket:</p>
+                    <div id="categoryFilterWrap" class="flex flex-wrap gap-2"></div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Right Column: Add Custom Note + Inbox / Favorites -->
+        <div class="lg:col-span-5 flex flex-col gap-6">
+
+            <!-- Add Custom Message -->
+            <section class="theme-card rounded-3xl p-5">
+                <h2 class="font-display font-bold text-base text-slate-800 flex items-center gap-2 mb-3">
+                    <span>✍️</span> Add Your Own Note
+                </h2>
+                <form id="customMessageForm" class="flex flex-col gap-3">
+                    <textarea id="customMsgInput" rows="2" placeholder="Write a sweet reminder, motivation, or question..."
+                        class="w-full rounded-2xl border-2 border-sky-200 focus:border-sky-500 focus:outline-none px-3.5 py-2.5 text-sm bg-white resize-none"></textarea>
+                    <div class="flex flex-wrap items-end justify-between gap-2.5">
+                        <div class="flex-1 min-w-[130px]">
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Category</label>
+                            <select id="customCatSelect" class="w-full rounded-xl border-2 border-sky-200 focus:border-sky-500 focus:outline-none px-2.5 py-2 text-xs sm:text-sm bg-white font-medium"></select>
+                        </div>
+                        <div class="flex-1 min-w-[115px]">
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Language</label>
+                            <select id="customLangSelect" class="w-full rounded-xl border-2 border-sky-200 focus:border-sky-500 focus:outline-none px-2.5 py-2 text-xs sm:text-sm bg-white font-medium">
+                                <option value="english">🇺🇸 English</option>
+                                <option value="tagalog">🇵🇭 Tagalog</option>
+                                <option value="taglish">✨ Taglish</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn-pocket text-white font-display font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl cursor-pointer">
+                            ➕ Add
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Tabs: Inbox / Favorites / Custom -->
+            <section class="theme-card rounded-3xl p-5 flex flex-col gap-3">
+                <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl">
+                    <button type="button" data-tab="inbox" class="tab-btn active flex-1 py-2 rounded-xl text-xs font-bold text-slate-600 transition cursor-pointer">📥 Inbox</button>
+                    <button type="button" data-tab="favorites" class="tab-btn flex-1 py-2 rounded-xl text-xs font-bold text-slate-600 transition cursor-pointer">❤️ Saved</button>
+                    <button type="button" data-tab="custom" class="tab-btn flex-1 py-2 rounded-xl text-xs font-bold text-slate-600 transition cursor-pointer">✨ Custom</button>
+                </div>
+
+                <div id="tabPanelInbox" class="custom-scroll max-h-80 overflow-y-auto flex flex-col gap-2 pr-1">
+                    <div id="inboxList" class="flex flex-col gap-2"></div>
+                </div>
+                <div id="tabPanelFavorites" class="hidden custom-scroll max-h-80 overflow-y-auto flex flex-col gap-2 pr-1">
+                    <div id="favoritesList" class="flex flex-col gap-2"></div>
+                </div>
+                <div id="tabPanelCustom" class="hidden custom-scroll max-h-80 overflow-y-auto flex flex-col gap-2 pr-1">
+                    <div id="customList" class="flex flex-col gap-2"></div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        /* =========================================================
+           0. FIREBASE CLOUD MESSAGING CONFIG
+        ========================================================= */
+        const FIREBASE_CONFIG = {
+            apiKey: "AIzaSyC1WvO6SrwtCOW010SsxK6amF_7LdSzHwI",
+            authDomain: "doraemon-s-pocket-aeeb2.firebaseapp.com",
+            projectId: "doraemon-s-pocket-aeeb2",
+            storageBucket: "doraemon-s-pocket-aeeb2.firebasestorage.app",
+            messagingSenderId: "996036071384",
+            appId: "1:996036071384:web:8ecda204117ff66d81acad",
+            measurementId: "G-30LNRZH0E6"
+        };
+        // Paste your Web Push VAPID key from Firebase Console -> Project Settings -> Cloud Messaging
+        const FIREBASE_VAPID_KEY = "BFQPdgY1jPhpyK2yZ2R6KB-T-YuAVmqwKWWHvVktcTKKL78GH_henbfHr_Zu7fKWO7iLuIwPn1SPG-q71yaXICg";
+        let currentFcmToken = null;
+
+        function initFirebaseMessaging() {
+            const statusEl = document.getElementById('fcmStatusText');
+            const setStatus = (text, colorClass = 'text-slate-500') => {
+                if (statusEl) {
+                    statusEl.textContent = text;
+                    statusEl.className = `text-[11px] font-bold ${colorClass}`;
+                }
+            };
+
+            try {
+                if (typeof firebase === 'undefined') {
+                    setStatus('⚠️ Firebase SDK failed to load', 'text-rose-600');
+                    return;
+                }
+                if (!firebase.apps.length) {
+                    firebase.initializeApp(FIREBASE_CONFIG);
+                }
+                if (!('serviceWorker' in navigator)) {
+                    setStatus('⚠️ Service Worker not supported here', 'text-rose-600');
+                    return;
+                }
+                if (!('Notification' in window)) {
+                    setStatus('⚠️ Notifications blocked in this browser', 'text-rose-600');
+                    return;
+                }
+                if (Notification.permission !== 'granted') {
+                    setStatus('🔑 Tap "Alerts" (bell) in header to enable token', 'text-slate-500');
+                    return;
+                }
+
+                setStatus('⏳ Generating push token...', 'text-sky-600');
+
+                navigator.serviceWorker.register('./firebase-messaging-sw.js')
+                    .then(() => navigator.serviceWorker.ready)
+                    .then((registration) => {
+                        const messaging = firebase.messaging();
+                        return messaging.getToken({
+                            vapidKey: FIREBASE_VAPID_KEY,
+                            serviceWorkerRegistration: registration
+                        });
+                    })
+                    .then((token) => {
+                        if (token) {
+                            currentFcmToken = token;
+                            console.log('FCM Device Token:', token);
+                            setStatus('✅ Push Token Ready! Tap Copy.', 'text-emerald-600');
+                        } else {
+                            setStatus('⚠️ No token returned — check permissions', 'text-amber-600');
+                        }
+                    })
+                    .catch((err) => {
+                        console.warn('FCM token error:', err);
+                        setStatus(`⚠️ Error: ${err?.message || err}`, 'text-rose-600');
+                    });
+            } catch (e) {
+                console.warn('Firebase init skipped:', e);
+                setStatus(`⚠️ Init error: ${e?.message || e}`, 'text-rose-600');
+            }
+        }
+
+        /* =========================================================
+           1. LANGUAGES, CATEGORIES & TRILINGUAL MESSAGE LIBRARY
+        ========================================================= */
+        const LANGUAGES = [
+            { id: 'all', label: 'All Languages', emoji: '🌍' },
+            { id: 'english', label: 'English', emoji: '🇺🇸' },
+            { id: 'tagalog', label: 'Tagalog', emoji: '🇵🇭' },
+            { id: 'taglish', label: 'Taglish', emoji: '✨' }
+        ];
+
+        const CATEGORIES = [
+            { id: 'motivation', label: 'Motivation & Drive', emoji: '🔥', color: 'bg-sky-100 text-sky-800 border-sky-200' },
+            { id: 'compliment', label: 'Genuine Compliments', emoji: '💖', color: 'bg-rose-100 text-rose-700 border-rose-200' },
+            { id: 'question', label: 'Random Questions', emoji: '💭', color: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
+            { id: 'wisdom', label: 'Life Wisdom', emoji: '🌟', color: 'bg-amber-100 text-amber-800 border-amber-200' },
+            { id: 'selfcare', label: 'Self-Care Check-in', emoji: '🌿', color: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+            { id: 'joy', label: '4D Pocket Joys', emoji: '🎈', color: 'bg-yellow-100 text-yellow-800 border-yellow-200' }
+        ];
+
+        const BUILTIN_MESSAGES = [
+            // English
+            { lang: 'english', category: 'motivation', text: "You don't need to see the whole staircase—just take the next brave step right in front of you. 🚀" },
+            { lang: 'english', category: 'motivation', text: "Progress isn't always loud. Showing up even when you're tired is pure courage. 🌟" },
+            { lang: 'english', category: 'motivation', text: "Start messy, start scared, start tired—just start. Momentum loves action. 🔥" },
+            { lang: 'english', category: 'motivation', text: "Your future self is quietly cheering for you every time you choose not to quit today. ✨" },
+            { lang: 'english', category: 'compliment', text: "You have a quiet warmth that makes people feel safe and understood just by being around you. 💛" },
+            { lang: 'english', category: 'compliment', text: "You've survived 100% of your hardest days so far, and you still have a good heart. That's amazing. ❤️" },
+            { lang: 'english', category: 'question', text: "What's one small thing today that made you smile—even for just two seconds? 😊" },
+            { lang: 'english', category: 'question', text: "What song immediately brings back a happy memory whenever you hear it? 🎧" },
+            { lang: 'english', category: 'wisdom', text: "Peace begins the moment you let go of things you were never meant to control. 🍃" },
+            { lang: 'english', category: 'wisdom', text: "You don't have to earn your right to rest. Being human is enough reason to pause. 🕊️" },
+            { lang: 'english', category: 'selfcare', text: "Hydration check! Pause for 5 seconds and take a nice sip of water right now. 💧" },
+            { lang: 'english', category: 'joy', text: "If Doraemon handed you the Bamboo Copter for 10 minutes right now, where would you fly first? 🚁" },
+            // Tagalog
+            { lang: 'tagalog', category: 'motivation', text: "Kaya mo 'yan! Hindi kailangang mabilis, ang mahalaga ay tuloy-tuloy kang humahakbang pasulong. 💪" },
+            { lang: 'tagalog', category: 'motivation', text: "Huwag mong maliitin ang maliliit na hakbang mo araw-araw—diyan nagsisimula ang malalaking tagumpay. 🌟" },
+            { lang: 'tagalog', category: 'compliment', text: "Ang bait ng puso mo at ramdam 'yon ng mga taong nakakasama mo. Huwag kang magbabago! ❤️" },
+            { lang: 'tagalog', category: 'compliment', text: "Sapat ka na—sa galing mo, sa kabutihan mo, at sa pagiging totoo mo. 💛" },
+            { lang: 'tagalog', category: 'question', text: "Kung makakapunta ka sa kahit anong time period gamit ang Time Machine ni Doraemon, saan at bakit? ⏳" },
+            { lang: 'tagalog', category: 'wisdom', text: "Hinga nang malalim. Hindi lahat ng bagay ay kailangang solusyunan ngayong oras mismo. 🍃" },
+            { lang: 'tagalog', category: 'selfcare', text: "Uminom ka ng tubig ngayon! Mahalaga ang kalusugan mo higit sa kahit ano. 💧" },
+            { lang: 'tagalog', category: 'joy', text: "Padala ni Doraemon: isang malaking yakap at unli dorayaki vibes para sa'yo! 🥞🔔" },
+            // Taglish
+            { lang: 'taglish', category: 'motivation', text: "Reminder lang: you're doing better than you think! Huwag kang masyadong harsh sa sarili mo, okay? ✨" },
+            { lang: 'taglish', category: 'motivation', text: "Kahit 10% lang ang energy mo today, giving your 10% is still 100% effort. Proud of you! 💪" },
+            { lang: 'taglish', category: 'compliment', text: "Grabe, sobrang inspiring ng energy mo! Never underestimate how much light you bring to others. 💛" },
+            { lang: 'taglish', category: 'compliment', text: "You deserve good things, soft mornings, and people who genuinely appreciate your effort. Deserve na deserve! 🌈" },
+            { lang: 'taglish', category: 'question', text: "Quick check: kumusta talaga ang puso at utak mo right now—1 to 10? No filter! 💭" },
+            { lang: 'taglish', category: 'wisdom', text: "Sometimes the best productivity hack is simply taking a guilt-free nap. Legit 'yan! 😴" },
+            { lang: 'taglish', category: 'selfcare', text: "Wait—kumain ka na ba nang maayos today, or kape na naman? Go grab a real meal or snack pls! ☕🍱" },
+            { lang: 'taglish', category: 'joy', text: "Sending you an emergency supply of dorayaki energy at good vibes straight from Doraemon's 4D Pocket! 🥞🔔" }
+        ];
+
+        const COMBO_PARTS = {
+            english: {
+                openers: ["Hey, quick reminder:", "Just popping in to say:", "Little note from the 4D Pocket:", "Pause for a second and read this:", "Sending you a warm ping:", "In case nobody told you today:"],
+                closers: ["You've got this! 🚀", "Keep shining softly. ✨", "Take a deep breath. 🌿", "I'm cheering for you! 🔔", "One step at a time. 💛", "Be kind to yourself today. 🤍"],
+                cores: {
+                    motivation: ["you don't need to have it all figured out right now", "small brave steps quietly build big breakthroughs", "showing up on low-energy days is pure strength", "your consistency is planting seeds for tomorrow"],
+                    compliment: ["your kindness makes the world feel noticeably softer", "people feel safer and lighter just being around you", "your resilience speaks louder than your self-doubt", "you have a rare heart that genuinely cares"],
+                    question: ["what is one tiny thing today that made you smile", "what song matches your exact mood right now", "what small comfort would make the next hour 10% better", "what are you quietly grateful for today"],
+                    wisdom: ["peace begins when you release what you can't control", "not every closed door is a loss—some are protection", "you don't have to earn your right to rest", "other people's timelines have nothing to do with yours"],
+                    selfcare: ["take a slow sip of water right now", "drop your shoulders and unclench your jaw", "rest your eyes away from the screen for 20 seconds", "give yourself permission to pause without guilt"],
+                    joy: ["unexpectedly good news could be right around the corner", "here's a virtual dorayaki boost from the 22nd century", "imagine flying over the clouds with a Bamboo Copter", "something wonderful is quietly making its way to you"]
+                }
+            },
+            tagalog: {
+                openers: ["Paalala lang ngayon:", "Munting mensahe mula sa 4D Pocket:", "Huminga muna sandali:", "Padala ni Doraemon:", "Simpleng kumusta para sa'yo:", "Tandaan mo sana ito:"],
+                closers: ["Kaya mo 'yan! 💪", "Proud ako sa'yo! 🌻", "Laban lang nang may ngiti! 😊", "Magpahinga ka rin ha. 🛋️", "Tiwala lang sa proseso! 🌱", "Sapat ka na. 💛"],
+                cores: {
+                    motivation: ["hindi kailangang mabilis, ang mahalaga ay tuloy-tuloy ka", "malayo na ang narating mo kaysa noon", "ang maliliit mong hakbang ay may malaking bunga balang araw", "mas matatag ka kaysa sa iniisip mong takot"],
+                    compliment: ["ang bait at pure ng puso mo", "nakakagaan ng loob ang presensya mo sa iba", "hindi matatawaran ang tatag ng loob mo", "karapat-dapat ka sa tunay na pagmamahal at respeto"],
+                    question: ["ano ang isang simpleng bagay na nagpangiti sa'yo today", "anong pagkain ang gusto mong kainin mamaya", "sino ang taong gusto mong pasalamatan ngayon", "kumusta talaga ang puso at isip mo ngayon"],
+                    wisdom: ["hindi lahat ng bagay ay kailangang solusyunan ngayon", "mas mahalaga ang kapayapaan ng isip kaysa opinyon ng iba", "hindi masamang humingi ng tulong kapag mabigat na", "may tamang panahon para sa lahat ng pangarap mo"],
+                    selfcare: ["uminom ka muna ng isang basong tubig", "kumain ka ba nang tama ngayong araw", "ipahinga mo ang mga mata mo mula sa screen", "huminga nang malalim at pakawalan ang bigat"],
+                    joy: ["padalhan kita ng unli dorayaki vibes ngayon", "baka may magandang sorpresang parating sa'yo", "isipin mong lumilipad ka gamit ang Bamboo Copter", "may magandang balitang naghihintay sa'yo"]
+                }
+            },
+            taglish: {
+                openers: ["Quick reminder lang:", "Friendly ping from Doraemon:", "Real talk muna for a second:", "Hinga muna bago mag-scroll:", "In case you need to hear this:", "Good vibes alert:"],
+                closers: ["You got this, promise! 🚀", "Deserve na deserve mo 'yan! 💛", "Chill ka lang, okay? 🌿", "Proud of you always! 🔔", "One step at a time lang. ✨", "Sending dorayaki energy! 🥞"],
+                cores: {
+                    motivation: ["you're actually doing way better than you think", "kahit 10% lang energy mo today, that's still 100% effort", "slow down if you need to pero never give up", "future you will be so thankful na hindi ka sumuko"],
+                    compliment: ["ang genuine at thoughtful mo sa mga tao around you", "lucky ang mga taong close sa'yo, legit 'yan", "your vibe brings so much light without you even trying", "rare combo ang smart mind at pure heart mo"],
+                    question: ["kumusta talaga ang heart at utak mo right now—1 to 10", "anong song ang naka-LSS sa'yo lately", "what's one small win this week na gusto mong i-celebrate", "kape na naman ba or kumain ka na nang real meal"],
+                    wisdom: ["let go of what drains you, protect your peace always", "hindi mo kailangang i-rush ang timeline mo", "sometimes the best productivity hack is a guilt-free nap", "not everyone is meant to stay, and that's completely okay"],
+                    selfcare: ["drop your shoulders and unclench your jaw right now", "uminom ng water before mag-scroll pa nang matagal", "rest is part of the plan—even Doraemon recharges too", "give your eyes a quick 20-second break from the screen"],
+                    joy: ["manifesting smooth days and unexpected good news for you", "sending you emergency dorayaki vibes from the 4D Pocket", "plot twist: something surprisingly good is on the way", "may extra luck ka today—claim it na!"]
+                }
+            }
+        };
+
+        function generateInfinitePocketMessage() {
+            const langPool = state.activeLanguage === 'all' ? ['english', 'tagalog', 'taglish'] : [state.activeLanguage];
+            const lang = langPool[Math.floor(Math.random() * langPool.length)];
+            const catPool = state.activeCategories.length > 0 ? state.activeCategories : CATEGORIES.map(c => c.id);
+            const category = catPool[Math.floor(Math.random() * catPool.length)];
+            const pack = COMBO_PARTS[lang] || COMBO_PARTS.english;
+            const cores = (pack.cores && pack.cores[category]) || pack.cores.motivation;
+            const opener = pack.openers[Math.floor(Math.random() * pack.openers.length)];
+            const core = cores[Math.floor(Math.random() * cores.length)];
+            const closer = pack.closers[Math.floor(Math.random() * pack.closers.length)];
+            const punctuation = category === 'question' ? '?' : '.';
+            return { lang, category, text: `${opener} ${core}${punctuation} ${closer}`, isGenerated: true };
+        }
+
+        /* =========================================================
+           2. STATE & PERSISTENCE
+        ========================================================= */
+        const STORAGE_KEY = 'pocketping_doraemon_v4';
+        const defaultState = {
+            theme: 'doraemon',
+            mode: 'hourly',
+            paused: false,
+            soundEnabled: true,
+            activeLanguage: 'all',
+            activeCategories: CATEGORIES.map(c => c.id),
+            inbox: [],
+            customMessages: [],
+            currentMessageId: null
+        };
+
+        let state = loadState();
+        let nextPingTime = null;
+        let timerInterval = null;
+        let audioCtx = null;
+        let phoneNotifTimeout = null;
+        let doraemonPngDataUrl = null;
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return { ...defaultState };
+                const parsed = JSON.parse(raw);
+                return {
+                    ...defaultState,
+                    ...parsed,
+                    activeCategories: Array.isArray(parsed.activeCategories) && parsed.activeCategories.length > 0 ? parsed.activeCategories : [...defaultState.activeCategories],
+                    inbox: Array.isArray(parsed.inbox) ? parsed.inbox : [],
+                    customMessages: Array.isArray(parsed.customMessages) ? parsed.customMessages : []
+                };
+            } catch (e) { return { ...defaultState }; }
+        }
+
+        function saveState() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        }
+
+        /* =========================================================
+           3. NOTIFICATIONS & DORAEMON PNG ICON
+        ========================================================= */
+        function generateDoraemonIconPNG() {
+            try {
+                const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#E0F2FE"/><circle cx="50" cy="48" r="38" fill="#0096D6" stroke="#1E293B" stroke-width="3.5"/><ellipse cx="50" cy="55" rx="31" ry="27" fill="#FFFFFF" stroke="#1E293B" stroke-width="3"/><ellipse cx="39" cy="31" rx="10" ry="12" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5"/><ellipse cx="42" cy="32" rx="3" ry="4.5" fill="#1E293B"/><ellipse cx="61" cy="31" rx="10" ry="12" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5"/><ellipse cx="58" cy="32" rx="3" ry="4.5" fill="#1E293B"/><line x1="50" y1="48" x2="50" y2="67" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/><path d="M29 63 Q50 80 71 63" stroke="#1E293B" stroke-width="2.6" stroke-linecap="round" fill="none"/><circle cx="50" cy="43" r="6.5" fill="#E60012" stroke="#1E293B" stroke-width="2.5"/><rect x="24" y="79" width="52" height="8" rx="4" fill="#E60012" stroke="#1E293B" stroke-width="2.2"/><circle cx="50" cy="87" r="7.5" fill="#FFD400" stroke="#1E293B" stroke-width="2.2"/></svg>`;
+                const img = new Image();
+                img.onload = () => {
+                    const c = document.createElement('canvas');
+                    c.width = 192; c.height = 192;
+                    c.getContext('2d').drawImage(img, 0, 0);
+                    doraemonPngDataUrl = c.toDataURL('image/png');
+                };
+                img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+            } catch (e) {}
+        }
+
+        function showPhoneNotificationBanner(msgObj) {
+            const banner = document.getElementById('phoneNotifBanner');
+            const titleEl = document.getElementById('phoneNotifTitle');
+            const bodyEl = document.getElementById('phoneNotifBody');
+            const metaEl = document.getElementById('phoneNotifMeta');
+            if (!banner || !titleEl || !bodyEl || !metaEl) return;
+            const cat = getCategoryMeta(msgObj.category);
+            const langMeta = getLangMeta(msgObj.lang);
+            titleEl.textContent = `${cat.emoji} ${cat.label} • ${langMeta.emoji} ${langMeta.label}`;
+            bodyEl.textContent = msgObj.text;
+            metaEl.textContent = 'now';
+            banner.classList.add('show');
+            if (navigator.vibrate) { try { navigator.vibrate([120, 60, 120]); } catch (e) {} }
+            if (phoneNotifTimeout) clearTimeout(phoneNotifTimeout);
+            phoneNotifTimeout = setTimeout(hidePhoneNotif, 6500);
+        }
+
+        function hidePhoneNotif() {
+            document.getElementById('phoneNotifBanner')?.classList.remove('show');
+        }
+
+        function handlePhoneNotifClick() {
+            hidePhoneNotif();
+            triggerDoraBounce();
+            triggerBellAnim();
+            triggerPocketSparkles();
+            launchConfetti();
+        }
+
+        function updateNotifUI() {
+            const icon = document.getElementById('notifIcon');
+            const label = document.getElementById('notifLabel');
+            if (!icon || !label) return;
+            if (!('Notification' in window)) { icon.textContent = '🚫'; label.textContent = 'N/A'; return; }
+            if (Notification.permission === 'granted') { icon.textContent = '📲'; label.textContent = 'Alerts On'; }
+            else if (Notification.permission === 'denied') { icon.textContent = '🔕'; label.textContent = 'Blocked'; }
+            else { icon.textContent = '🔕'; label.textContent = 'Alerts'; }
+        }
+
+        function requestNotifPermission() {
+            if (!('Notification' in window)) { showToast('Browser notifications are not supported here.', 'info'); return; }
+            Notification.requestPermission().then(() => {
+                updateNotifUI();
+                if (Notification.permission === 'granted') {
+                    showToast('Phone/Browser notifications enabled! 🎉', 'success');
+                    initFirebaseMessaging();
+                }
+            });
+        }
+
+        function sendBrowserNotification(msgObj) {
+            if ('Notification' in window && Notification.permission === 'granted') {
+                const cat = getCategoryMeta(msgObj.category);
+                try {
+                    const notif = new Notification(`${cat.emoji} PocketPing • ${cat.label}`, {
+                        body: msgObj.text,
+                        icon: doraemonPngDataUrl || undefined,
+                        badge: doraemonPngDataUrl || undefined,
+                        tag: 'pocketping-msg'
+                    });
+                    notif.onclick = () => { window.focus(); handlePhoneNotifClick(); notif.close(); };
+                } catch (e) {}
+            }
+        }
+
+        /* =========================================================
+           4. MESSAGE DELIVERY ENGINE
+        ========================================================= */
+        function getLangMeta(langId) {
+            return LANGUAGES.find(l => l.id === langId) || { id: 'english', label: 'English', emoji: '🇺🇸' };
+        }
+        function getCategoryMeta(catId) {
+            return CATEGORIES.find(c => c.id === catId) || { id: 'other', label: 'Surprise', emoji: '✨', color: 'bg-sky-100 text-sky-700 border-sky-200' };
+        }
+
+        function getMessagePool() {
+            const all = [
+                ...BUILTIN_MESSAGES,
+                ...state.customMessages.map(m => ({ category: m.category, lang: m.lang || 'taglish', text: m.text, isCustom: true }))
+            ];
+            let filtered = all.filter(m => state.activeCategories.includes(m.category));
+            if (state.activeLanguage !== 'all') {
+                const langFiltered = filtered.filter(m => m.lang === state.activeLanguage);
+                if (langFiltered.length > 0) filtered = langFiltered;
+            }
+            return filtered.length > 0 ? filtered : all;
+        }
+
+        function deliverRandomMessage(isManual = false) {
+            const pool = getMessagePool();
+            const lastText = state.inbox[0]?.text;
+            const seenSet = new Set(state.inbox.map(m => m.text));
+            const unseenHandcrafted = pool.filter(m => !seenSet.has(m.text));
+            let picked;
+
+            if (unseenHandcrafted.length > 0 && Math.random() < 0.65) {
+                picked = unseenHandcrafted[Math.floor(Math.random() * unseenHandcrafted.length)];
+            } else {
+                for (let attempt = 0; attempt < 15; attempt++) {
+                    const candidate = generateInfinitePocketMessage();
+                    if (!seenSet.has(candidate.text) && candidate.text !== lastText) { picked = candidate; break; }
+                    picked = candidate;
+                }
+                if (unseenHandcrafted.length === 0) {
+                    showToast("Pool finished! Doraemon crafted a brand-new message for you! ✨", "success");
+                }
+            }
+
+            const newMsg = {
+                id: 'msg_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                category: picked.category,
+                lang: picked.lang || 'taglish',
+                text: picked.text,
+                isCustom: !!picked.isCustom,
+                isGenerated: !!picked.isGenerated,
+                timestamp: new Date().toISOString(),
+                favorite: false
+            };
+
+            state.inbox.unshift(newMsg);
+            if (state.inbox.length > 120) state.inbox = state.inbox.filter((m, idx) => idx < 100 || m.favorite);
+            state.currentMessageId = newMsg.id;
+            saveState();
+
+            triggerDoraBounce();
+            triggerBellAnim();
+            playBellSound();
+            triggerPocketSparkles();
+            launchConfetti();
+            renderHeroMessage(newMsg, true);
+            renderLists();
+
+            if (!isManual) {
+                showPhoneNotificationBanner(newMsg);
+                sendBrowserNotification(newMsg);
+                scheduleNextPing();
+            }
+        }
+
+        /* =========================================================
+           5. UI RENDERING
+        ========================================================= */
+        function initBgFloaters() {
+            const container = document.getElementById('bgFloaters');
+            if (!container) return;
+            container.innerHTML = '';
+            if (state.theme === 'sunset') {
+                const colors = ['#ef4444', '#f97316', '#facc15', '#fb923c', '#fde047'];
+                for (let i = 0; i < 16; i++) {
+                    const dot = document.createElement('div');
+                    dot.className = 'floater';
+                    const size = 10 + Math.random() * 24;
+                    dot.style.cssText = `width:${size}px;height:${size}px;left:${Math.random()*100}%;background:${colors[i%colors.length]};animation-duration:${10+Math.random()*14}s;animation-delay:-${Math.random()*14}s;`;
+                    container.appendChild(dot);
+                }
+            } else {
+                for (let i = 0; i < 6; i++) {
+                    const cloud = document.createElement('div');
+                    cloud.className = 'cloud-floater';
+                    cloud.style.cssText = `top:${6+i*15}%;animation-duration:${28+Math.random()*22}s;animation-delay:-${Math.random()*30}s;`;
+                    const scale = 0.65 + Math.random() * 0.75;
+                    cloud.innerHTML = `<svg width="${140*scale}" height="${60*scale}" viewBox="0 0 140 60" fill="none"><path d="M25 50H115C126.046 50 135 41.0457 135 30C135 19.7269 127.255 11.2633 117.274 10.1292C113.09 4.02735 106.068 0 98.125 0C92.4264 0 87.2133 2.06307 83.1923 5.48322C78.3081 2.02892 72.3455 0 65.9375 0C51.6305 0 39.6716 10.1563 36.8856 23.6213C24.5396 24.1619 15 34.3372 15 46.875C15 47.9432 15.0706 48.9949 15.2072 50.0258C18.2348 50.0086 21.5594 50 25 50Z" fill="#FFFFFF"/></svg>`;
+                    container.appendChild(cloud);
+                }
+            }
+        }
+
+        function applyTheme() {
+            const icon = document.getElementById('themeIcon');
+            const label = document.getElementById('themeLabel');
+            if (state.theme === 'sunset') {
+                document.body.setAttribute('data-theme', 'sunset');
+                if (icon) icon.textContent = '🌅';
+                if (label) label.textContent = 'Sunset Glow';
+            } else {
+                document.body.removeAttribute('data-theme');
+                if (icon) icon.textContent = '🐱';
+                if (label) label.textContent = 'Doraemon Blue';
+            }
+            initBgFloaters();
+        }
+
+        function renderHeroMessage(msg, animate = false) {
+            if (!msg) return;
+            const capsule = document.getElementById('messageCapsule');
+            const badgeEl = document.getElementById('heroCategoryBadge');
+            const textEl = document.getElementById('heroMessageText');
+            const timeEl = document.getElementById('heroTimestamp');
+            const actionsRow = document.getElementById('heroActionsRow');
+            const favIcon = document.getElementById('heroFavIcon');
+            if (!capsule || !badgeEl || !textEl || !timeEl || !actionsRow || !favIcon) return;
+
+            const cat = getCategoryMeta(msg.category);
+            const lang = getLangMeta(msg.lang);
+            const craftedTag = msg.isGenerated ? ' • ✨ Crafted' : '';
+            badgeEl.textContent = `${cat.emoji} ${cat.label} • ${lang.emoji} ${lang.label}${craftedTag}`;
+            textEl.textContent = msg.text;
+            timeEl.textContent = formatTime(msg.timestamp);
+            favIcon.textContent = msg.favorite ? '❤️' : '🤍';
+            actionsRow.classList.remove('hidden');
+            actionsRow.classList.add('flex');
+
+            if (animate) {
+                capsule.classList.remove('capsule-emerge');
+                void capsule.offsetWidth;
+                capsule.classList.add('capsule-emerge');
+            }
+        }
+
+        function renderLanguageFilters() {
+            const wrap = document.getElementById('languageFilterWrap');
+            if (!wrap) return;
+            wrap.innerHTML = LANGUAGES.map(lang => {
+                const isActive = state.activeLanguage === lang.id;
+                return `<button type="button" onclick="setLanguageFilter('${lang.id}')"
+                    class="lang-pill ${isActive ? 'active' : 'bg-white text-slate-600 border-slate-200 hover:border-sky-300'} px-3 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 cursor-pointer">
+                    <span>${lang.emoji}</span><span>${lang.label}</span>
+                </button>`;
+            }).join('');
+        }
+
+        function renderCategoryFilters() {
+            const wrap = document.getElementById('categoryFilterWrap');
+            const customCatSelect = document.getElementById('customCatSelect');
+            if (wrap) {
+                wrap.innerHTML = CATEGORIES.map(cat => {
+                    const isActive = state.activeCategories.includes(cat.id);
+                    return `<button type="button" onclick="toggleCategory('${cat.id}')"
+                        class="cat-pill ${isActive ? 'active' : 'bg-white text-slate-600 border-slate-200 hover:border-sky-300'} px-3 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 cursor-pointer">
+                        <span>${cat.emoji}</span><span>${cat.label}</span>
+                    </button>`;
+                }).join('');
+            }
+            if (customCatSelect) {
+                customCatSelect.innerHTML = CATEGORIES.map(cat => `<option value="${cat.id}">${cat.emoji} ${cat.label}</option>`).join('');
+            }
+        }
+
+        function renderModeButtons() {
+            document.querySelectorAll('[data-mode]').forEach(btn => {
+                const isActive = btn.dataset.mode === state.mode;
+                btn.classList.toggle('ring-2', isActive);
+                btn.classList.toggle('ring-sky-500', isActive);
+                btn.classList.toggle('bg-sky-100', isActive);
+                btn.classList.toggle('text-sky-800', isActive);
+            });
+        }
+
+        function renderLists() {
+            const inboxList = document.getElementById('inboxList');
+            const favList = document.getElementById('favoritesList');
+            const customList = document.getElementById('customList');
+
+            if (inboxList) {
+                inboxList.innerHTML = state.inbox.length
+                    ? state.inbox.map(m => {
+                        const cat = getCategoryMeta(m.category);
+                        const lang = getLangMeta(m.lang);
+                        return `<div class="p-3 rounded-2xl bg-white/95 border border-sky-100 shadow-sm text-xs sm:text-sm">
+                            <div class="flex items-center justify-between text-[11px] font-bold text-sky-700 mb-1">
+                                <span>${cat.emoji} ${cat.label} • ${lang.emoji} ${lang.label}</span>
+                                <span class="text-slate-400">${formatTime(m.timestamp)}</span>
+                            </div>
+                            <p class="text-slate-700 font-medium">${m.text}</p>
+                        </div>`;
+                    }).join('')
+                    : `<p class="text-xs text-slate-400 text-center py-6">No messages yet. Pull from Doraemon's 4D Pocket!</p>`;
+            }
+            if (favList) {
+                const favs = state.inbox.filter(m => m.favorite);
+                favList.innerHTML = favs.length
+                    ? favs.map(m => `<div class="p-3 rounded-2xl bg-rose-50/90 border border-rose-100 text-xs sm:text-sm font-medium text-slate-700">❤️ ${m.text}</div>`).join('')
+                    : `<p class="text-xs text-slate-400 text-center py-6">No favorites saved yet.</p>`;
+            }
+            if (customList) {
+                customList.innerHTML = state.customMessages.length
+                    ? state.customMessages.map(m => `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-medium text-slate-700">✨ ${m.text}</div>`).join('')
+                    : `<p class="text-xs text-slate-400 text-center py-6">Add your own notes above!</p>`;
+            }
+        }
+
+        /* =========================================================
+           6. INTERACTIVE ACTIONS & ANIMATIONS
+        ========================================================= */
+        function setLanguageFilter(langId) {
+            state.activeLanguage = langId; saveState(); renderLanguageFilters();
+            const meta = getLangMeta(langId);
+            showToast(`Language set to ${meta.emoji} ${meta.label}`, 'success');
+        }
+
+        function toggleCategory(catId) {
+            const idx = state.activeCategories.indexOf(catId);
+            if (idx > -1) {
+                if (state.activeCategories.length === 1) { showToast('Keep at least 1 category active!', 'info'); return; }
+                state.activeCategories.splice(idx, 1);
+            } else { state.activeCategories.push(catId); }
+            saveState(); renderCategoryFilters();
+        }
+
+        function selectAllCategories() {
+            state.activeCategories = CATEGORIES.map(c => c.id);
+            saveState(); renderCategoryFilters();
+            showToast('All message categories selected! 🌈', 'success');
+        }
+
+        function formatTime(isoStr) {
+            if (!isoStr) return 'Just now';
+            try { return new Date(isoStr).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+            catch (e) { return 'Just now'; }
+        }
+
+        function showToast(message, type = 'info') {
+            let container = document.getElementById('toastContainer');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'toastContainer';
+                container.className = 'fixed bottom-5 right-5 z-[110] flex flex-col gap-2 pointer-events-none';
+                document.body.appendChild(container);
+            }
+            const toast = document.createElement('div');
+            toast.className = `${type === 'success' ? 'bg-sky-600' : 'bg-slate-800'} text-white px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-xl transition-all duration-300 opacity-0 translate-y-2`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('opacity-0', 'translate-y-2'));
+            setTimeout(() => { toast.classList.add('opacity-0', 'translate-y-2'); setTimeout(() => toast.remove(), 300); }, 2600);
+        }
+
+        function playBellSound() {
+            if (!state.soundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContext) return;
+                    audioCtx = new AudioContext();
+                }
+                if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1046.5, now);
+                osc.frequency.exponentialRampToValueAtTime(1318.5, now + 0.08);
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.exponentialRampToValueAtTime(0.18, now + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.start(now); osc.stop(now + 0.56);
+            } catch (e) {}
+        }
+
+        function triggerDoraBounce() {
+            const dora = document.getElementById('doraemonSvg');
+            if (!dora) return;
+            dora.style.transition = 'transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)';
+            dora.style.transform = 'translateY(-10px) scale(1.04)';
+            setTimeout(() => { dora.style.transform = 'translateY(0) scale(1)'; }, 260);
+        }
+
+        function triggerBellAnim() {
+            const bell = document.getElementById('doraBell');
+            if (!bell) return;
+            bell.style.transition = 'transform 0.12s ease-in-out';
+            bell.style.transform = 'rotate(-14deg)';
+            setTimeout(() => { bell.style.transform = 'rotate(14deg)'; }, 120);
+            setTimeout(() => { bell.style.transform = 'rotate(-8deg)'; }, 240);
+            setTimeout(() => { bell.style.transform = 'rotate(0deg)'; }, 360);
+        }
+
+        function triggerPocketSparkles() {
+            const host = document.getElementById('doraemonSvg') || document.body;
+            const rect = host.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height * 0.65;
+            const colors = ['#FFD400', '#0096D6', '#E60012', '#FFFFFF'];
+            for (let i = 0; i < 12; i++) {
+                const sp = document.createElement('div');
+                sp.style.cssText = `position:fixed;left:${cx}px;top:${cy}px;width:8px;height:8px;border-radius:9999px;background:${colors[i%colors.length]};pointer-events:none;z-index:95;transition:transform 0.65s ease-out,opacity 0.65s ease-out;`;
+                document.body.appendChild(sp);
+                const angle = (Math.PI * 2 * i) / 12;
+                const dist = 42 + Math.random() * 48;
+                requestAnimationFrame(() => {
+                    sp.style.transform = `translate(${Math.cos(angle)*dist}px, ${Math.sin(angle)*dist}px) scale(0.3)`;
+                    sp.style.opacity = '0';
+                });
+                setTimeout(() => sp.remove(), 680);
+            }
+        }
+
+        function launchConfetti() {
+            const canvas = document.getElementById('confettiCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            const colors = ['#0096D6', '#E60012', '#FFD400', '#38BDF8', '#FFFFFF'];
+            const pieces = Array.from({ length: 34 }, () => ({
+                x: canvas.width / 2 + (Math.random() - 0.5) * 160,
+                y: canvas.height * 0.3,
+                vx: (Math.random() - 0.5) * 8,
+                vy: -4 - Math.random() * 6,
+                size: 5 + Math.random() * 6,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                life: 0
+            }));
+            function step() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                let alive = false;
+                pieces.forEach(p => {
+                    p.x += p.vx; p.y += p.vy; p.vy += 0.22; p.life += 1;
+                    if (p.life < 65) {
+                        alive = true;
+                        ctx.globalAlpha = Math.max(0, 1 - p.life / 65);
+                        ctx.fillStyle = p.color;
+                        ctx.fillRect(p.x, p.y, p.size, p.size);
+                    }
+                });
+                ctx.globalAlpha = 1;
+                if (alive) requestAnimationFrame(step);
+                else ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+            requestAnimationFrame(step);
+        }
+
+        function scheduleNextPing() {
+            if (timerInterval) clearInterval(timerInterval);
+            if (state.paused) return;
+            let delayMs = 60 * 60 * 1000;
+            if (state.mode === 'random') delayMs = (20 + Math.floor(Math.random() * 70)) * 60 * 1000;
+            else if (state.mode === 'demo10') delayMs = 10 * 1000;
+            else if (state.mode === 'demo30') delayMs = 30 * 1000;
+            else if (state.mode === 'demo60') delayMs = 60 * 1000;
+            nextPingTime = Date.now() + delayMs;
+            timerInterval = setInterval(() => {
+                if (state.paused) return;
+                const remaining = nextPingTime - Date.now();
+                const countdownEl = document.getElementById('countdownTimer');
+                if (countdownEl && remaining > 0) {
+                    const totalSec = Math.ceil(remaining / 1000);
+                    countdownEl.textContent = `${String(Math.floor(totalSec / 60)).padStart(2, '0')}:${String(totalSec % 60).padStart(2, '0')}`;
+                }
+                if (remaining <= 0) deliverRandomMessage(false);
+            }, 1000);
+        }
+
+        /* =========================================================
+           7. INITIALIZATION
+        ========================================================= */
+        document.addEventListener('DOMContentLoaded', () => {
+            initFirebaseMessaging();
+            generateDoraemonIconPNG();
+            applyTheme();
+            renderLanguageFilters();
+            renderCategoryFilters();
+            renderModeButtons();
+            updateNotifUI();
+            renderLists();
+            scheduleNextPing();
+
+            if (state.inbox.length > 0) {
+                const latest = state.inbox.find(m => m.id === state.currentMessageId) || state.inbox[0];
+                renderHeroMessage(latest, false);
+            }
+
+            document.getElementById('pullPocketBtn')?.addEventListener('click', () => deliverRandomMessage(true));
+            document.getElementById('doraemonSvg')?.addEventListener('click', () => deliverRandomMessage(true));
+
+            document.getElementById('previewPhoneNotifBtn')?.addEventListener('click', () => {
+                const current = state.inbox.find(m => m.id === state.currentMessageId) || {
+                    category: 'question', lang: 'taglish',
+                    text: "Wait—kumain ka na ba nang maayos today, or kape na naman? Go grab a snack! ☕✨"
+                };
+                playBellSound(); triggerBellAnim(); showPhoneNotificationBanner(current);
+            });
+
+            document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
+                state.theme = state.theme === 'doraemon' ? 'sunset' : 'doraemon';
+                saveState(); applyTheme(); playBellSound(); triggerBellAnim();
+            });
+
+            document.getElementById('soundToggleBtn')?.addEventListener('click', () => {
+                state.soundEnabled = !state.soundEnabled; saveState();
+                const icon = document.getElementById('soundIcon');
+                if (icon) icon.textContent = state.soundEnabled ? '🔊' : '🔇';
+                showToast(state.soundEnabled ? 'Bell chime on 🔔' : 'Bell chime muted 🔇', 'info');
+            });
+
+            document.getElementById('notifPermBtn')?.addEventListener('click', requestNotifPermission);
+
+            document.getElementById('copyTokenBtn')?.addEventListener('click', () => {
+                if (!currentFcmToken) {
+                    showToast('Tap "Alerts" -> Allow first to generate your token!', 'info');
+                    initFirebaseMessaging();
+                    return;
+                }
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(currentFcmToken)
+                        .then(() => showToast('Device Token copied! Paste it in Firebase! 🎉', 'success'))
+                        .catch(() => fallbackCopyText(currentFcmToken));
+                } else {
+                    fallbackCopyText(currentFcmToken);
+                }
+            });
+
+            function fallbackCopyText(text) {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); } catch (e) {}
+                ta.remove();
+                showToast('Device Token copied! Paste it in Firebase! 🎉', 'success');
+            }
+
+            document.getElementById('pauseTimerBtn')?.addEventListener('click', (e) => {
+                state.paused = !state.paused;
+                e.currentTarget.textContent = state.paused ? 'Resume' : 'Pause';
+                saveState();
+                if (!state.paused) scheduleNextPing();
+                showToast(state.paused ? 'Auto-ping paused ⏸️' : 'Auto-ping resumed ▶️', 'info');
+            });
+
+            document.querySelectorAll('[data-mode]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.mode = btn.dataset.mode; state.paused = false;
+                    const pBtn = document.getElementById('pauseTimerBtn');
+                    if (pBtn) pBtn.textContent = 'Pause';
+                    saveState(); renderModeButtons(); scheduleNextPing();
+                    showToast(`Schedule updated: ${btn.textContent.trim()}`, 'success');
+                });
+            });
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const tab = btn.dataset.tab;
+                    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+                    document.getElementById('tabPanelInbox')?.classList.toggle('hidden', tab !== 'inbox');
+                    document.getElementById('tabPanelFavorites')?.classList.toggle('hidden', tab !== 'favorites');
+                    document.getElementById('tabPanelCustom')?.classList.toggle('hidden', tab !== 'custom');
+                });
+            });
+
+            document.getElementById('heroFavBtn')?.addEventListener('click', () => {
+                const msg = state.inbox.find(m => m.id === state.currentMessageId);
+                if (!msg) return;
+                msg.favorite = !msg.favorite; saveState();
+                renderHeroMessage(msg, false); renderLists();
+                showToast(msg.favorite ? 'Saved to Favorites! ❤️' : 'Removed from Favorites', 'info');
+            });
+
+            document.getElementById('heroCopyBtn')?.addEventListener('click', () => {
+                const msg = state.inbox.find(m => m.id === state.currentMessageId);
+                if (!msg) return;
+                const ta = document.createElement('textarea');
+                ta.value = msg.text; document.body.appendChild(ta); ta.select();
+                try { document.execCommand('copy'); } catch (e) {}
+                ta.remove(); showToast('Copied message! 📋', 'success');
+            });
+
+            document.getElementById('customMessageForm')?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const input = document.getElementById('customMsgInput');
+                const catSelect = document.getElementById('customCatSelect');
+                const langSelect = document.getElementById('customLangSelect');
+                const text = input?.value.trim();
+                if (!text || !catSelect || !langSelect) return;
+                state.customMessages.unshift({ id: 'custom_' + Date.now(), category: catSelect.value, lang: langSelect.value, text });
+                saveState(); input.value = ''; renderLists();
+                playBellSound(); triggerBellAnim();
+                showToast('Added your note to the 4D Pocket! ✨', 'success');
+            });
+        });
+    </script>
+</body>
+</html>
