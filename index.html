@@ -1182,6 +1182,28 @@
                 color: colors[Math.floor(Math.random() * colors.length)],
                 life: 0
             }));
+            function step() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                let alive = false;
+                pieces.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.22;
+                    p.life += 1;
+                    if (p.life < 65) {
+                        alive = true;
+                        ctx.globalAlpha = Math.max(0, 1 - p.life / 65);
+                        ctx.fillStyle = p.color;
+                        ctx.fillRect(p.x, p.y, p.size, p.size);
+                    }
+                });
+                ctx.globalAlpha = 1;
+                if (alive) requestAnimationFrame(step);
+                else ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+            requestAnimationFrame(step);
+        }
+
         function scheduleNextPing(forceNew = false) {
             if (timerInterval) clearInterval(timerInterval);
             if (state.paused) return;
