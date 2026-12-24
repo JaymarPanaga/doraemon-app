@@ -1182,34 +1182,30 @@
                 color: colors[Math.floor(Math.random() * colors.length)],
                 life: 0
             }));
-            function step() {
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                let alive = false;
-                pieces.forEach(p => {
-                    p.x += p.vx; p.y += p.vy; p.vy += 0.22; p.life += 1;
-                    if (p.life < 65) {
-                        alive = true;
-                        ctx.globalAlpha = Math.max(0, 1 - p.life / 65);
-                        ctx.fillStyle = p.color;
-                        ctx.fillRect(p.x, p.y, p.size, p.size);
-                    }
-                });
-                ctx.globalAlpha = 1;
-                if (alive) requestAnimationFrame(step);
-                else ctx.clearRect(0, 0, canvas.width, canvas.height);
-            }
-            requestAnimationFrame(step);
-        }
-
-        function scheduleNextPing() {
+        function scheduleNextPing(forceNew = false) {
             if (timerInterval) clearInterval(timerInterval);
             if (state.paused) return;
-            let delayMs = 60 * 60 * 1000;
-            if (state.mode === 'random') delayMs = (20 + Math.floor(Math.random() * 70)) * 60 * 1000;
-            else if (state.mode === 'demo10') delayMs = 10 * 1000;
-            else if (state.mode === 'demo30') delayMs = 30 * 1000;
-            else if (state.mode === 'demo60') delayMs = 60 * 1000;
-            nextPingTime = Date.now() + delayMs;
+
+            // Restore saved target time from localStorage so closing/reopening doesn't reset the timer
+            if (!forceNew && state.nextPingTime && state.nextPingTime > Date.now()) {
+                nextPingTime = state.nextPingTime;
+            } else if (!forceNew && state.nextPingTime && state.nextPingTime <= Date.now()) {
+                // Timer expired while the app was closed — deliver immediately!
+                state.nextPingTime = null;
+                saveState();
+                deliverRandomMessage(false);
+                return;
+            } else {
+                let delayMs = 60 * 60 * 1000;
+                if (state.mode === 'random') delayMs = (20 + Math.floor(Math.random() * 70)) * 60 * 1000;
+                else if (state.mode === 'demo10') delayMs = 10 * 1000;
+                else if (state.mode === 'demo30') delayMs = 30 * 1000;
+                else if (state.mode === 'demo60') delayMs = 60 * 1000;
+                nextPingTime = Date.now() + delayMs;
+                state.nextPingTime = nextPingTime;
+                saveState();
+            }
+
             timerInterval = setInterval(() => {
                 if (state.paused) return;
                 const remaining = nextPingTime - Date.now();
@@ -1218,7 +1214,11 @@
                     const totalSec = Math.ceil(remaining / 1000);
                     countdownEl.textContent = `${String(Math.floor(totalSec / 60)).padStart(2, '0')}:${String(totalSec % 60).padStart(2, '0')}`;
                 }
-                if (remaining <= 0) deliverRandomMessage(false);
+                if (remaining <= 0) {
+                    state.nextPingTime = null;
+                    saveState();
+                    deliverRandomMessage(false);
+                }
             }, 1000);
         }
 
@@ -1304,7 +1304,7 @@
                     state.mode = btn.dataset.mode; state.paused = false;
                     const pBtn = document.getElementById('pauseTimerBtn');
                     if (pBtn) pBtn.textContent = 'Pause';
-                    saveState(); renderModeButtons(); scheduleNextPing();
+                    saveState(); renderModeButtons(); scheduleNextPing(true);
                     showToast(`Schedule updated: ${btn.textContent.trim()}`, 'success');
                 });
             });
