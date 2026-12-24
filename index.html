@@ -584,6 +584,24 @@
                         } else {
                             setStatus('⚠️ No token returned — check permissions', 'text-amber-600');
                         }
+
+                        // Handle Firebase push messages while the app is OPEN in the foreground
+                        const messaging = firebase.messaging();
+                        messaging.onMessage((payload) => {
+                            const title = payload.notification?.title || "🔔 PocketPing • Doraemon's 4D Pocket";
+                            const body = payload.notification?.body || "You have a new surprise message! ✨";
+                            const pushMsg = {
+                                category: 'joy',
+                                lang: 'taglish',
+                                text: `${title} — ${body}`
+                            };
+                            playBellSound();
+                            triggerBellAnim();
+                            triggerDoraBounce();
+                            showPhoneNotificationBanner(pushMsg);
+                            sendBrowserNotification(pushMsg);
+                            showToast(`New push: ${title} 🔔`, 'success');
+                        });
                     })
                     .catch((err) => {
                         console.warn('FCM token error:', err);
