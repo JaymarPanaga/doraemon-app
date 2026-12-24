@@ -67,16 +67,17 @@ function craftRandomBackgroundMessage() {
 }
 
 // Handle background push messages when phone is locked or app is closed
-messaging.onBackgroundMessage((payload) => {
+// Using the raw 'push' event guarantees Doraemon ALWAYS intercepts and
+// replaces Firebase Console's required placeholder text with a random message!
+self.addEventListener('push', (event) => {
     const randomMsg = craftRandomBackgroundMessage();
     const title = "🔔 PocketPing • Doraemon's 4D Pocket";
     const options = {
-        // Always craft a fresh random Doraemon message, even if Firebase Console required text
         body: randomMsg,
         vibrate: [120, 60, 120],
-        tag: "pocketping-push"
+        tag: "pocketping-push-" + Date.now()
     };
-    return self.registration.showNotification(title, options);
+    event.waitUntil(self.registration.showNotification(title, options));
 });
 
 // Open the app when the user taps the background notification
